@@ -26,7 +26,7 @@ LOG=$LOGDIR/$SERIAL-badblocks.log
 mkdir -p "$LOGDIR"
 log() { echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
 
-ID=$(ls /dev/disk/by-id/ata-*_"$SERIAL" 2>/dev/null | grep -v -- '-part' | head -1)
+ID=$(ls /dev/disk/by-id/ata-*_"$SERIAL" /dev/disk/by-id/usb-*_"$SERIAL"* 2>/dev/null | grep -v -- '-part' | head -1)
 if [ -z "$ID" ]; then
   log "ABORT: no drive with serial $SERIAL under /dev/disk/by-id"
   exit 1

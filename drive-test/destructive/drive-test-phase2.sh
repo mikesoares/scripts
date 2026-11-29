@@ -22,7 +22,7 @@ if [[ "$L" =~ ^[a-z]$ ]]; then
   POOL=TEST${L^^}
   LOG=/tmp/sd$L-phase2.log
 else
-  ID=$(ls /dev/disk/by-id/ata-*_"$L" 2>/dev/null | grep -v -- '-part' | head -1)
+  ID=$(ls /dev/disk/by-id/ata-*_"$L" /dev/disk/by-id/usb-*_"$L"* 2>/dev/null | grep -v -- '-part' | head -1)
   if [ -z "$ID" ]; then
     echo "ABORT: no drive with serial $L under /dev/disk/by-id"
     exit 1
