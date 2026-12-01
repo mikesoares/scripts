@@ -71,7 +71,7 @@ Runs the full phase 2 validation sequence on one drive: ZFS pool creation, f3 wr
 6. `smartctl -t long` — poll every 5 minutes until complete, then print attributes
 7. Judge: fail on SMART 5/197/198 raw value ≠ 0 (before or after), f3read lost/corrupted/changed/overwritten sectors, any ZFS READ/WRITE/CKSUM count or data error, or a SMART long test that didn't finish clean. Checksum-only errors with a clean badblocks/f3 can be a bad cable or HBA — re-seat and retest before binning the drive.
 
-**Log:** `/tmp/<serial>-phase2.log` (by serial) or `/tmp/sd<letter>-phase2.log` (by letter). With a serial the script finds the drive through `/dev/disk/by-id/ata-*_<serial>` and builds the pool on that stable path; it refuses a drive with a mounted filesystem.
+**Log:** `/tmp/<serial>-phase2.log` (by serial) or `/tmp/sd<letter>-phase2.log` (by letter). With a serial the script finds the drive through `/dev/disk/by-id/ata-*_<serial>` (or `usb-*_<serial>*` for a drive behind a USB bridge) and builds the pool on that stable path; it refuses a drive with a mounted filesystem.
 
 ---
 
@@ -89,7 +89,7 @@ screen -dmS bb-<serial> ./queue-badblocks.sh <serial>
 BB_PATTERN=0xaa screen -dmS bb-<serial> ./queue-badblocks.sh <serial>   # single pattern, overnight
 ```
 
-`<serial>` is the drive's serial number as shown by `smartctl -i`. The script finds the drive through `/dev/disk/by-id/ata-*_<serial>`, so `/dev/sdX` letters changing (controller or cable swap) cannot point it at the wrong disk. It refuses any drive with a mounted filesystem.
+`<serial>` is the drive's serial number as shown by `smartctl -i`. The script finds the drive through `/dev/disk/by-id/ata-*_<serial>` (or `usb-*_<serial>*` for a drive behind a USB bridge), so `/dev/sdX` letters changing (controller or cable swap) cannot point it at the wrong disk. It refuses any drive with a mounted filesystem.
 
 **Gate (all must hold, else it logs `SKIPPED` and exits 2):** newest self-test is an Extended one that completed without error, SMART health is PASSED, and SMART attributes 5/197/198 are all 0.
 
