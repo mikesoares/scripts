@@ -51,7 +51,7 @@ screen -dmS ro-<serial> ./ro-queue.sh <serial> baseline short long surface compa
 
 | Situation | What happens |
 |-----------|--------------|
-| USB bridge hides SMART | `smartctl -d sat` is tried automatically |
+| USB bridge hides SMART | `smartctl -d sat` is tried automatically, then the vendor bridge types `usbsunplus`, `usbjmicron`, `usbcypress` (older bridges answer no SAT command: `-d sat` fails with "unsupported scsi opcode", `-d usbsunplus` works; list overridable with `SMART_USB_TYPES`). Some bridges still switch SMART off in the drive: enable it once with `smartctl -d <type> -s on /dev/sdX` |
 | No SMART at all | SMART-based steps skipped (warn); copy, fscheck and surface scan still run |
 | NVMe | Health log and media-error counters are recorded and compared; self-test polling is skipped |
 | SSD | Wear/reserve attributes (177, 231, 232, 233) are recorded in the snapshot |
@@ -78,7 +78,7 @@ screen -dmS ro-<serial> ./ro-queue.sh <serial> baseline short long surface compa
 | `ro-check-complete.sh` | `SERIALS="<serial> <serial>" ./ro-check-complete.sh <webhook-url>`: webhook once every listed drive has a verdict |
 | `lib.sh` | Shared helpers (sourced, not run) |
 
-Environment overrides: `LOGDIR` (default `~/drive-test-logs`), `SUDO` (default `sudo`; empty when already root), `POLL_SECONDS` (default 60), `MAX_WAIT_HOURS`, `BYID_DIR` (default `/dev/disk/by-id`), `RO_LOCK` (default 1; 0 skips the kernel read-only lock set by `ro-baseline.sh`), `SYS_BLOCK` (default `/sys/block`, where the sectors-written counter is read).
+Environment overrides: `LOGDIR` (default `~/drive-test-logs`), `SUDO` (default `sudo`; empty when already root), `POLL_SECONDS` (default 60), `MAX_WAIT_HOURS`, `BYID_DIR` (default `/dev/disk/by-id`), `RO_LOCK` (default 1; 0 skips the kernel read-only lock set by `ro-baseline.sh`), `SMART_USB_TYPES` (default `usbsunplus usbjmicron usbcypress`, extra `smartctl -d` types tried after native and `sat`), `SYS_BLOCK` (default `/sys/block`, where the sectors-written counter is read).
 
 ## Reading the results
 

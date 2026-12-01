@@ -18,6 +18,7 @@
 #   POLL_SECONDS  self-test poll interval (default 60)
 #   RO_LOCK       1 (default): ro-baseline.sh locks the drive read-only in the kernel
 #                 (blockdev --setro) at the start of a run; 0 skips the lock
+#   SMART_USB_TYPES  extra smartctl -d types tried after native and sat (default "usbsunplus usbjmicron usbcypress")
 #   SYS_BLOCK     sysfs block directory for the sectors-written counter (default /sys/block)
 
 LOGDIR=${LOGDIR:-$HOME/drive-test-logs}
@@ -60,13 +61,16 @@ ro_init() {
   DEVNAME=$(basename "$DEV")
 }
 
-# detect_smart: sets SMART_OK (0/1) and SMART_OPTS; tries native, then SAT passthrough
-# (USB bridges). Returns 1 when the drive offers no SMART at all.
+# detect_smart: sets SMART_OK (0/1) and SMART_OPTS; tries native, then SAT passthrough, then
+# the vendor-specific USB bridge types in SMART_USB_TYPES (older bridges that answer no SAT
+# command, e.g. Sunplus: `smartctl -d sat` fails with "unsupported scsi opcode" but
+# `-d usbsunplus` works). Returns 1 when the drive offers no SMART at all.
 detect_smart() {
   SMART_OPTS=()
   SMART_OK=0
-  local o
-  for o in "" "-d sat"; do
+  local o t opts=("" "-d sat")
+  for t in ${SMART_USB_TYPES:-usbsunplus usbjmicron usbcypress}; do opts+=("-d $t"); done
+  for o in "${opts[@]}"; do
     # $o is deliberately unquoted: it is zero or two words.
     # shellcheck disable=SC2086
     if $SUDO smartctl $o -H "$DEV" 2>/dev/null | grep -q -E 'SMART overall-health|SMART Health Status'; then
