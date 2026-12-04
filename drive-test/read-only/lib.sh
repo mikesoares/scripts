@@ -19,6 +19,7 @@
 #   RO_LOCK       1 (default): ro-baseline.sh locks the drive read-only in the kernel
 #                 (blockdev --setro) at the start of a run; 0 skips the lock
 #   SMART_USB_TYPES  extra smartctl -d types tried after native and sat (default "usbsunplus usbjmicron usbcypress")
+#   RO_ENABLE_SMART  1 (default): switch SMART on in a drive that has it off (smartctl -s on); 0 only reads
 #   SYS_BLOCK     sysfs block directory for the sectors-written counter (default /sys/block)
 
 LOGDIR=${LOGDIR:-$HOME/drive-test-logs}
@@ -61,19 +62,38 @@ ro_init() {
   DEVNAME=$(basename "$DEV")
 }
 
-# detect_smart: sets SMART_OK (0/1) and SMART_OPTS; tries native, then SAT passthrough, then
-# the vendor-specific USB bridge types in SMART_USB_TYPES (older bridges that answer no SAT
+# detect_smart: sets SMART_OK (0/1), SMART_OPTS and SMART_WHY; tries native, then SAT passthrough,
+# then the vendor-specific USB bridge types in SMART_USB_TYPES (older bridges that answer no SAT
 # command, e.g. Sunplus: `smartctl -d sat` fails with "unsupported scsi opcode" but
 # `-d usbsunplus` works). Returns 1 when the drive offers no SMART at all.
+#
+# A drive that answers with "SMART Disabled" has SMART switched off in its firmware (old drives
+# ship that way, and some bridges leave it off). Unless RO_ENABLE_SMART=0 it is switched on with
+# `smartctl -s on`: a firmware setting, no sector is written and no data or counter changes, so
+# the sectors-written check is unaffected. ro-status.sh sets RO_ENABLE_SMART=0 because it must
+# only read. SMART_WHY says why detection failed, for the SKIPPED message.
 detect_smart() {
   SMART_OPTS=()
   SMART_OK=0
-  local o t opts=("" "-d sat")
+  SMART_WHY="offers no SMART (tried native, -d sat and the USB bridge types)"
+  local o t out opts=("" "-d sat")
   for t in ${SMART_USB_TYPES:-usbsunplus usbjmicron usbcypress}; do opts+=("-d $t"); done
   for o in "${opts[@]}"; do
     # $o is deliberately unquoted: it is zero or two words.
     # shellcheck disable=SC2086
-    if $SUDO smartctl $o -H "$DEV" 2>/dev/null | grep -q -E 'SMART overall-health|SMART Health Status'; then
+    out=$($SUDO smartctl $o -H "$DEV" 2>/dev/null)
+    if ! grep -q -E 'SMART overall-health|SMART Health Status' <<<"$out" && grep -q 'SMART Disabled' <<<"$out"; then
+      if [ "${RO_ENABLE_SMART:-1}" = 1 ]; then
+        log "SMART is switched off in the drive; enabling it (smartctl ${o:+$o }-s on): a drive setting, nothing is written to the disk"
+        # shellcheck disable=SC2086
+        $SUDO smartctl $o -s on "$DEV" >/dev/null 2>&1
+        # shellcheck disable=SC2086
+        out=$($SUDO smartctl $o -H "$DEV" 2>/dev/null)
+      else
+        SMART_WHY="has SMART switched off in the drive (RO_ENABLE_SMART=0, so it was not enabled)"
+      fi
+    fi
+    if grep -q -E 'SMART overall-health|SMART Health Status' <<<"$out"; then
       read -r -a SMART_OPTS <<<"$o"
       SMART_OK=1
       return 0

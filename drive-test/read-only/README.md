@@ -1,6 +1,6 @@
 # drive-test: read-only suite
 
-Non-destructive checks for drives that hold data: is it healthy, is it still readable, did testing make it worse? **Nothing in this suite writes to a drive.** As a second layer, the baseline step also locks the drive read-only in the kernel (`blockdev --setro`) and the compare step fails the run if the drive's sectors-written counter moved. The suite reads SMART, asks the drive firmware to run its own self-tests, reads sectors with `badblocks` in its default read-only mode, runs filesystem checkers in report-only mode, and copies files out of filesystems that are already mounted read-only.
+Non-destructive checks for drives that hold data: is it healthy, is it still readable, did testing make it worse? **Nothing in this suite writes to a drive** (the one thing it may change is a firmware setting: it switches SMART on in a drive that has it off, see below; `RO_ENABLE_SMART=0` forbids even that). As a second layer, the baseline step also locks the drive read-only in the kernel (`blockdev --setro`) and the compare step fails the run if the drive's sectors-written counter moved. The suite reads SMART, asks the drive firmware to run its own self-tests, reads sectors with `badblocks` in its default read-only mode, runs filesystem checkers in report-only mode, and copies files out of filesystems that are already mounted read-only.
 
 For new or wiped drives where you want a destructive burn-in, see [`../destructive/`](../destructive/README.md).
 
@@ -29,7 +29,7 @@ screen -dmS ro-<serial> ./ro-queue.sh <serial> baseline short long surface compa
 
 | Step | Script | Reads | Needs | If it can't run |
 |------|--------|-------|-------|-----------------|
-| SMART baseline | `ro-baseline.sh` | SMART data only | SMART (native or via USB bridge `-d sat`) | Skipped; later steps still run |
+| SMART baseline | `ro-baseline.sh` | SMART data only | SMART (native, or via a USB bridge: `-d sat`, `usbsunplus`, `usbjmicron`, `usbcypress`), switched on if the drive has it off | Skipped; later steps still run |
 | Self-test | `ro-selftest.sh` | drive reads itself (short: minutes, long: hours) | ATA SMART | Skipped (NVMe, no SMART) |
 | Filesystem check | `ro-fscheck.sh` | metadata | a checker for that filesystem | Warning: "no read-only checker" |
 | Copy + verify | `ro-copy-verify.sh` | every file (or whole partition) | filesystem **already mounted read-only**, and `--dest` | Skipped / warning |
@@ -57,6 +57,7 @@ screen -dmS ro-<serial> ./ro-queue.sh <serial> baseline short long surface compa
 | SSD | Wear/reserve attributes (177, 231, 232, 233) are recorded in the snapshot |
 | Drive formatted with 4096-byte sectors but presenting 512 (kernel sees no partitions) | `--loop` attaches a read-only loop device with `--sector-size 4096` for the run (or a loop device you created is picked up automatically) |
 | Encrypted or unsupported filesystem (LUKS, APFS, ...) | No checker, so a warning; if **you** unlock and mount it read-only, it is included in the copy. The suite never handles passwords or mounts anything |
+| SMART switched off in the drive | Old drives ship that way, and some bridges leave it off (`smartctl` says "SMART Disabled"). `ro-baseline.sh` and `ro-selftest.sh` run `smartctl [-d <type>] -s on` once and log it; it changes a firmware setting only (no sector is written, no attribute or counter is reset, the sectors-written check is unaffected), but the drive's temperature min/max start counting from then. `RO_ENABLE_SMART=0` skips it, and the step is then SKIPPED with the reason in the log. `ro-status.sh` never enables it |
 | Filesystem mounted read-write | Skipped for fscheck and copy (remount read-only first) |
 | xfs / btrfs mounted | Their checkers need an unmounted filesystem: reported as skipped |
 | No `--dest` | Copy step skipped, the surface scan covers readability instead |
@@ -78,7 +79,7 @@ screen -dmS ro-<serial> ./ro-queue.sh <serial> baseline short long surface compa
 | `ro-check-complete.sh` | `SERIALS="<serial> <serial>" ./ro-check-complete.sh <webhook-url>`: webhook once every listed drive has a verdict |
 | `lib.sh` | Shared helpers (sourced, not run) |
 
-Environment overrides: `LOGDIR` (default `~/drive-test-logs`), `SUDO` (default `sudo`; empty when already root), `POLL_SECONDS` (default 60), `MAX_WAIT_HOURS`, `BYID_DIR` (default `/dev/disk/by-id`), `RO_LOCK` (default 1; 0 skips the kernel read-only lock set by `ro-baseline.sh`), `SMART_USB_TYPES` (default `usbsunplus usbjmicron usbcypress`, extra `smartctl -d` types tried after native and `sat`), `SYS_BLOCK` (default `/sys/block`, where the sectors-written counter is read).
+Environment overrides: `LOGDIR` (default `~/drive-test-logs`), `SUDO` (default `sudo`; empty when already root), `POLL_SECONDS` (default 60), `MAX_WAIT_HOURS`, `BYID_DIR` (default `/dev/disk/by-id`), `RO_LOCK` (default 1; 0 skips the kernel read-only lock set by `ro-baseline.sh`), `RO_ENABLE_SMART` (default 1; 0 never runs `smartctl -s on`), `SMART_USB_TYPES` (default `usbsunplus usbjmicron usbcypress`, extra `smartctl -d` types tried after native and `sat`), `SYS_BLOCK` (default `/sys/block`, where the sectors-written counter is read).
 
 ## Reading the results
 

@@ -10,6 +10,7 @@ DIR=$(dirname "$(readlink -f "$0")")
 . "$DIR/lib.sh"
 STEP=status
 ro_init "${1:-}" >/dev/null
+RO_ENABLE_SMART=0  # status only reads: never switch SMART on from here
 detect_smart
 BASE=$SNAPDIR/baseline.attrs
 echo "now: $(date '+%F %T %Z')   queue started: $(date -d @"$(cat "$SNAPDIR/started" 2>/dev/null)" '+%F %T' 2>/dev/null)"

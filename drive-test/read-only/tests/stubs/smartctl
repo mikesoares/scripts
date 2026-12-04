@@ -1,17 +1,25 @@
 #!/bin/bash
 # Stub smartctl: behaviour comes from small files in $STUB (see ../run-tests.sh).
 rd() { cat "$STUB/$1" 2>/dev/null || echo "${2:-0}"; }
-sat=0; mode=""; arg=""
+sat=0; mode=""; arg=""; dtype=""
+echo "$*" >> "$STUB/smartctl-calls"
 while [ $# -gt 0 ]; do
   case $1 in
-    -d) sat=1; shift ;;
+    -d) sat=1; dtype=$2; shift ;;
+    -s) mode=-s; arg=$2; shift ;;
     -H|-A|-c|-x|-i) mode=$1 ;;
     -l|-t) mode=$1; arg=$2; shift ;;
   esac
   shift
 done
 if [ -e "$STUB/nosmart" ] || { [ -e "$STUB/needsat" ] && [ $sat = 0 ]; }; then echo "SMART support is: Unavailable"; exit 4; fi
+# needtype <t>: only answers for `-d <t>` (a bridge that no other type reaches, like Sunplus).
+if [ -e "$STUB/needtype" ] && [ "$dtype" != "$(cat "$STUB/needtype")" ]; then
+  echo "Read Device Identity failed: scsi error unsupported scsi opcode"; exit 2; fi
+# smartoff: SMART switched off in the drive until `-s on` (what an old drive does after power-up).
+if [ -e "$STUB/smartoff" ] && [ "$mode" != -s ]; then echo "SMART Disabled. Use option -s with argument 'on' to enable it."; exit 4; fi
 case $mode in
+  -s) [ "$arg" = on ] && rm -f "$STUB/smartoff" && echo "SMART Enabled." ;;
   -H) echo "SMART overall-health self-assessment test result: $(rd health PASSED)" ;;
   -A)
     echo "ID# ATTRIBUTE_NAME FLAG VALUE WORST THRESH TYPE UPDATED WHEN_FAILED RAW_VALUE"

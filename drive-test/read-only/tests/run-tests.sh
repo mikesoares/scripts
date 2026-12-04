@@ -42,6 +42,28 @@ reset; touch "$STUB/nosmart"; expect "baseline with no SMART is SKIPPED" 3 "$RO/
 reset; touch "$STUB/needsat"; expect "baseline falls back to -d sat" 0 "$RO/ro-baseline.sh" $S
 reset; expect "unknown serial aborts" 1 "$RO/ro-baseline.sh" NOSUCHSERIAL
 
+# --- USB bridges that answer neither plain nor -d sat (e.g. Sunplus) ---
+called() { grep -q -- "$1" "$STUB/smartctl-calls"; }
+reset; setv needtype usbsunplus; expect "baseline reaches a Sunplus bridge via -d usbsunplus" 0 "$RO/ro-baseline.sh" $S
+called "-d usbsunplus -H" && PASS=$((PASS+1)) && echo "ok   the bridge type was probed with -d usbsunplus" || { FAIL=$((FAIL+1)); echo "FAIL -d usbsunplus never tried"; }
+grep -q "^smart=ok" "$LOGDIR/$S-ro-snapshots/baseline.attrs" && PASS=$((PASS+1)) && echo "ok   the snapshot was taken through the bridge type" || { FAIL=$((FAIL+1)); echo "FAIL no snapshot via the bridge type"; }
+reset; setv needtype usbsunplus; SMART_USB_TYPES="usbjmicron usbcypress" expect "bridge types are limited by SMART_USB_TYPES (SKIPPED)" 3 "$RO/ro-baseline.sh" $S
+reset; setv needtype usbsunplus; SMART_USB_TYPES="usbcypress usbsunplus" expect "SMART_USB_TYPES order is honoured, later type still found" 0 "$RO/ro-baseline.sh" $S
+reset; setv needtype usbsunplus; "$RO/ro-baseline.sh" $S > /dev/null; expect "compare works through the bridge type" 0 "$RO/ro-compare.sh" $S
+reset; setv needtype usbsunplus; expect "self-test works through the bridge type" 0 "$RO/ro-selftest.sh" $S short
+
+# --- SMART switched off in the drive ---
+reset; touch "$STUB/smartoff"; expect "baseline enables SMART that is off" 0 "$RO/ro-baseline.sh" $S
+called "-s on" && [ ! -e "$STUB/smartoff" ] && PASS=$((PASS+1)) && echo "ok   smartctl -s on was run and took effect" || { FAIL=$((FAIL+1)); echo "FAIL SMART was not enabled"; }
+grep -q "SMART is switched off in the drive; enabling it" "$LOG" && PASS=$((PASS+1)) && echo "ok   enabling SMART is logged" || { FAIL=$((FAIL+1)); echo "FAIL enabling not logged"; }
+reset; touch "$STUB/smartoff"; RO_ENABLE_SMART=0 expect "RO_ENABLE_SMART=0 leaves SMART off (SKIPPED)" 3 "$RO/ro-baseline.sh" $S
+called "-s on" && { FAIL=$((FAIL+1)); echo "FAIL -s on ran with RO_ENABLE_SMART=0"; } || { PASS=$((PASS+1)); echo "ok   RO_ENABLE_SMART=0 never runs -s on"; }
+grep -q "RO_ENABLE_SMART=0, so it was not enabled" "$LOG" && PASS=$((PASS+1)) && echo "ok   the SKIPPED message says SMART is off" || { FAIL=$((FAIL+1)); echo "FAIL skip reason"; }
+reset; touch "$STUB/smartoff"; setv needtype usbsunplus; expect "SMART that is off behind a Sunplus bridge is enabled with its type" 0 "$RO/ro-baseline.sh" $S
+called "-d usbsunplus -s on" && PASS=$((PASS+1)) && echo "ok   -s on was sent with -d usbsunplus" || { FAIL=$((FAIL+1)); echo "FAIL -s on without the bridge type"; }
+reset; touch "$STUB/nosmart"; expect "a drive with no SMART at all is still SKIPPED and not enabled" 3 "$RO/ro-baseline.sh" $S
+called "-s on" && { FAIL=$((FAIL+1)); echo "FAIL -s on tried on a no-SMART drive"; } || { PASS=$((PASS+1)); echo "ok   -s on is only tried when the drive says it is disabled"; }
+
 # --- selftest ---
 reset; expect "short self-test passes" 0 "$RO/ro-selftest.sh" $S short
 reset; setv selftest "# 1  Extended offline    Completed: read failure       90%       100         12345"
@@ -134,6 +156,8 @@ grep -q "attr 199 0 / 0" "$T/out" && PASS=$((PASS+1)) && echo "ok   status shows
 setv A199 12; "$RO/ro-status.sh" $S > "$T/out" 2>&1
 grep -q "attr 199 12 / 0" "$T/out" && PASS=$((PASS+1)) && echo "ok   status shows a rising counter" || { FAIL=$((FAIL+1)); echo "FAIL status rising counter"; }
 grep -q "must stay 0): 4," "$T/out" && PASS=$((PASS+1)) && echo "ok   status reports the sectors-written counter" || { FAIL=$((FAIL+1)); echo "FAIL status sectors written"; }
+reset; touch "$STUB/smartoff"; "$RO/ro-status.sh" $S > "$T/out" 2>&1
+called "-s on" && { FAIL=$((FAIL+1)); echo "FAIL ro-status switched SMART on"; } || { PASS=$((PASS+1)); echo "ok   ro-status never switches SMART on (it only reads)"; }
 
 # --- safety: nothing in the suite may use a write mode ---
 if grep -n -P 'badblocks[^|]* -(w|n)[ s]|ddrescue[^|]*--force|mkfs|wipefs|fsck[^ ]* -[a-z]*[apy]|ntfsfix( |$)(?!.*--no-action)|dd +[^|]*of=/dev|smartctl[^|]*-t +(select|offline)' "$RO"/ro-*.sh "$RO/lib.sh" | grep -v '^[^:]*:[0-9]*: *#'; then

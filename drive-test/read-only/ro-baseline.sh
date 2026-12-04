@@ -32,7 +32,7 @@ fi
 record_writes "$LABEL"
 
 if ! detect_smart; then
-  log "SKIPPED: $DEV ($SERIAL) offers no SMART (tried native and -d sat); remaining checks still work"
+  log "SKIPPED: $DEV ($SERIAL) $SMART_WHY; remaining checks still work"
   echo "smart=none" > "$SNAPDIR/$LABEL.attrs"
   [ "$LABEL" = baseline ] && date +%s > "$SNAPDIR/started"
   exit $RC_SKIP
