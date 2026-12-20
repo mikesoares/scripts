@@ -596,7 +596,7 @@ def build_parser():
     )
     p.add_argument(
         '--roots', nargs='+', metavar='PATH',
-        help='Directories to scan (default: standard photo roots on 192.168.1.76)',
+        help='Directories to scan (default: the standard photo roots)',
     )
     p.add_argument(
         '--report-only', metavar='DB_PATH',
