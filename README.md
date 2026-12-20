@@ -116,6 +116,24 @@ Puts Uptime Kuma monitors into maintenance and back out from the command line, s
 
 Pipeline of four scripts for reorganizing a photo archive — fixing timestamps, normalizing directory names, scanning, and applying date-based renames. See [photo-organization/README.md](photo-organization/README.md) for full documentation and usage.
 
+### hold-music/
+
+Loops a file or plays a stream in mono on a Linux box's line-out, as a systemd service that starts at boot. Useful for feeding the music input of a phone system.
+
+**Requirements:** `ffmpeg`, `alsa-utils`.
+
+**Install:**
+
+```bash
+sudo install -D -m755 hold-music/hold-music.sh /opt/hold-music/hold-music.sh
+sudo install -m644 hold-music/hold-music.service /etc/systemd/system/
+sudo install -m644 hold-music/hold-music.conf.example /etc/hold-music.conf
+# put your audio file at /opt/hold-music/media/music.mp3, then:
+sudo systemctl daemon-reload && sudo systemctl enable --now hold-music
+```
+
+**Configuration** (`/etc/hold-music.conf`, all optional; restart the service after editing): `SOURCE` (file or stream URL), `FALLBACK` (file played while a stream is down), `RETRY` (seconds), `CARD`, `DEVICE`, `VOLUME`. Audio files are not kept in the repo.
+
 ## Project Structure
 
 ```
@@ -123,6 +141,7 @@ scripts/
 ├── check_connectivity.py      # Network interface connectivity monitor
 ├── optimize_images.py         # Image optimization utility
 ├── drive-test/                # Hard drive testing: destructive/ burn-in (5 scripts), read-only/ health checks (10 scripts)
+├── hold-music/                # Mono hold-music player service (file loop or stream)
 ├── kuma-maintenance/          # Put Uptime Kuma monitors into/out of maintenance by tag
 ├── npm-add-host/              # Add/delete NPM proxy hosts + Let's Encrypt certs via the API
 ├── photo-organization/        # Photo archive reorganization pipeline (4 scripts)

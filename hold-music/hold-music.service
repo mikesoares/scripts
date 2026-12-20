@@ -1,0 +1,22 @@
+[Unit]
+Description=Hold music on the line-out jack (mono)
+After=sound.target alsa-restore.service
+StartLimitIntervalSec=0
+
+[Service]
+DynamicUser=yes
+SupplementaryGroups=audio
+Environment=CARD=PCH VOLUME=100%%
+EnvironmentFile=-/etc/hold-music.conf
+# Mixer levels are set on every start. Auto-Mute off keeps the rear jack live
+# when something is plugged into the front headphone jack.
+ExecStartPre=-/usr/bin/amixer -q -c ${CARD} sset "Auto-Mute Mode" Disabled
+ExecStartPre=-/usr/bin/amixer -q -c ${CARD} sset Master 100%% unmute
+ExecStartPre=-/usr/bin/amixer -q -c ${CARD} sset Front ${VOLUME} unmute
+ExecStartPre=-/usr/bin/amixer -q -c ${CARD} sset Headphone ${VOLUME} unmute
+ExecStart=/opt/hold-music/hold-music.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

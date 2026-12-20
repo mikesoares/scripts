@@ -1,0 +1,10 @@
+# Copied to /etc/hold-music.conf. After editing: sudo systemctl restart hold-music
+# A local file (looped) or a stream URL, e.g. https://example.com/stream.mp3
+SOURCE=/opt/hold-music/media/music.mp3
+# Optional: file played while a stream is down, and seconds between retries
+FALLBACK=/opt/hold-music/media/music.mp3
+RETRY=60
+# Optional: ALSA card name (aplay -l), output device and level
+CARD=PCH
+DEVICE=plughw:CARD=PCH,DEV=0
+VOLUME=100%
