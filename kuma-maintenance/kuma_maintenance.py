@@ -101,6 +101,17 @@ class KumaClient:
         self._got = {'monitorList': threading.Event(), 'maintenanceList': threading.Event()}
         self.monitors = {}
         self.maintenances = {}
+        ready = threading.Event()
+
+        # Kuma listens for 'login' only after an awaited database read in its
+        # connection handler, and silently drops anything sent before that (the
+        # call then times out, which shows up on a slow or memory-tight Kuma).
+        # It says it is listening with 'loginRequired', or 'autoLogin' when
+        # authentication is disabled.
+        @self._sio.on('loginRequired')
+        @self._sio.on('autoLogin')
+        def _ready(*_):
+            ready.set()
 
         # Kuma pushes both lists right after a successful login.
         @self._sio.on('monitorList')
@@ -117,6 +128,9 @@ class KumaClient:
             self._sio.connect(url, wait_timeout=CALL_TIMEOUT)
         except Exception as e:
             raise KumaError("cannot connect to %s: %s" % (url, e))
+        if not ready.wait(CALL_TIMEOUT):
+            self.close()
+            raise KumaError("timed out waiting for Kuma to ask for a login")
         reply = self._call('login', {'username': user, 'password': password, 'token': ''})
         if not reply.get('ok'):
             self.close()
