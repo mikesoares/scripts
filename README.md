@@ -112,6 +112,10 @@ Creates or deletes Nginx Proxy Manager proxy hosts (per-host Let's Encrypt cert,
 
 Puts Uptime Kuma monitors into maintenance and back out from the command line, selecting them by tag across one or more Kuma instances, so planned reboots and updates don't page anyone. See [kuma-maintenance/README.md](kuma-maintenance/README.md) for configuration and usage.
 
+### nvr-footage/
+
+Checks that a Hikvision NVR is recording (disks, cameras, oldest and newest footage) and exports a time window as one MP4 per camera. Read-only on the recorder. See [nvr-footage/README.md](nvr-footage/README.md) for configuration and usage.
+
 ### photo-organization/
 
 Pipeline of four scripts for reorganizing a photo archive — fixing timestamps, normalizing directory names, scanning, and applying date-based renames. See [photo-organization/README.md](photo-organization/README.md) for full documentation and usage.
@@ -144,6 +148,7 @@ scripts/
 ├── hold-music/                # Mono hold-music player service (file loop or stream)
 ├── kuma-maintenance/          # Put Uptime Kuma monitors into/out of maintenance by tag
 ├── npm-add-host/              # Add/delete NPM proxy hosts + Let's Encrypt certs via the API
+├── nvr-footage/               # Check Hikvision NVR recording state and export footage
 ├── photo-organization/        # Photo archive reorganization pipeline (4 scripts)
 ├── .env.example               # Environment variable template for check_connectivity.py
 ├── interface_states.csv       # Runtime — last-known interface states (auto-created, gitignored)

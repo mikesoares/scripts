@@ -32,6 +32,8 @@ venv/
 
 # Runtime artifacts
 interface_states.csv
+nvr-footage/.nvr-work-*/
+nvr-footage/*.mp4
 photo-organization/photo-scan-*.db
 photo-organization/photo-scan-*.log
 photo-organization/photo-rename-*.log
